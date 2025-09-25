@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>우리의 기록</title>
+<style>
+  :root{
+    --brand:#ff4b2b; --text:#333; --muted:#999; --bg:#fff; --card:#fafafa;
+    --shadow:0 8px 24px rgba(0,0,0,.08); --radius:14px;
+    --trans:420ms cubic-bezier(.2,.7,.2,1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Apple SD Gothic Neo,"Noto Sans KR",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+  .app{position:relative; max-width:480px; margin:0 auto; height:100dvh}
+
+  .screen{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; justify-content:center; align-items:center;
+    padding:20px 16px 96px;
+    opacity:0; transform:translateX(20%); pointer-events:none;
+    transition: opacity var(--trans), transform var(--trans);
+    background:var(--bg);
+  }
+  .screen.active{ opacity:1; transform:translateX(0); pointer-events:auto; }
+  .screen.exit-left{opacity:0; transform:translateX(-20%)}
+  .screen.enter-right{opacity:1; transform:translateX(0)}
+
+  .title{font-size:1.6rem; line-height:1.35; font-weight:800; text-align:center; margin:0 0 16px}
+  .pw-wrap{display:flex; gap:8px; align-items:center; justify-content:center; width:100%;}
+  input[type="password"]{
+    flex:1; max-width:260px; padding:12px 14px; font-size:1.2rem; letter-spacing:.4em; text-align:center;
+    border:1px solid #eee; border-radius:12px; background:#fff; box-shadow:var(--shadow);
+  }
+  .btn{
+    appearance:none; border:0; background:var(--brand); color:#fff; padding:12px 16px;
+    border-radius:12px; font-weight:700; cursor:pointer; box-shadow:var(--shadow);
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn-ghost{background:#fff; border:1px solid #eee; color:#333}
+  .hint{font-size:.9rem; color:var(--muted); text-align:center}
+
+  .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:12px; width:100%; max-width:460px}
+  .photo{width:100%; aspect-ratio:4/5; border-radius:12px; background:#eaeaea center/cover no-repeat; margin-bottom:12px}
+  .caption{font-size:1rem; line-height:1.5; text-align:center; color:#444; min-height:2.5em}
+  .row{display:flex; gap:10px; margin-top:12px}
+
+  .nav{
+    position:absolute; left:50%; transform:translateX(-50%);
+    bottom:16px; width:100%; max-width:480px; padding:12px 16px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:rgba(255,255,255,.85); backdrop-filter: blur(10px);
+    border-radius:16px; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity var(--trans)
+  }
+  .nav.show{opacity:1; pointer-events:auto}
+  .dots{display:flex; gap:8px; align-items:center; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  .dot{width:10px; height:10px; border-radius:999px; background:#ddd; border:1px solid #ccc; cursor:pointer}
+  .dot.active{background:var(--brand); border-color:var(--brand)}
+  .btn-small{padding:10px 12px; border-radius:10px; font-weight:700}
+
+  .topbar{position:absolute; top:12px; right:12px; z-index:30}
+  .icon-btn{
+    width:42px; height:42px; display:grid; place-items:center; border-radius:12px;
+    background:rgba(255,255,255,.9); border:1px solid #eee; box-shadow:var(--shadow); cursor:pointer; font-size:20px;
+  }
+
+  .overlay{position:absolute; inset:0; background:rgba(0,0,0,.45); display:none; z-index:40}
+  .overlay.open{display:block}
+  .sheet{
+    position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:480px; background:#fff; border-radius:18px 18px 0 0; box-shadow:var(--shadow);
+    padding:14px 14px 20px; max-height:75dvh; overflow:auto;
+  }
+  .sheet h3{margin:6px 6px 10px; font-size:1rem}
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .thumb{
+    background:#f1f1f1 center/cover no-repeat; aspect-ratio:1/1.2; border-radius:12px; border:1px solid #eee;
+    position:relative; cursor:pointer;
+  }
+  .thumb span{
+    position:absolute; bottom:6px; left:6px; right:6px; font-size:.8rem;
+    background:rgba(255,255,255,.85); border-radius:8px; padding:4px 6px; text-align:center; box-shadow:var(--shadow);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar" id="topbar" style="display:none;">
+    <button class="icon-btn" id="openMenu" aria-label="메뉴 열기">☰</button>
+  </div>
+
+  <section id="opening" class="screen active" aria-labelledby="openingTitle">
+    <h1 id="openingTitle" class="title">우리의 결혼기념일 6자리를 입력하세요</h1>
+    <div class="pw-wrap">
+      <input type="password" id="pw" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="******" aria-label="6자리 입력" />
+      <button class="btn" id="pwBtn">확인</button>
+    </div>
+    <p class="hint">힌트: YYYYMMDD의 뒤 6자리</p>
+  </section>
+
+  <section id="viewer" class="screen" aria-label="앨범">
+    <div class="card">
+      <div id="photo" class="photo" aria-label="사진"></div>
+      <div id="caption" class="caption">여기에 추억 문구가 들어갑니다</div>
+      <div class="row">
+        <button class="btn-ghost" id="prevBtn">이전</button>
+        <button class="btn" id="nextBtn">다음으로</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ending" class="screen" aria-label="엔딩">
+    <div class="card">
+      <div id="finalPhoto" class="photo" aria-label="엔딩 사진"></div>
+      <h2 style="text-align:center; line-height:1.5; font-size:1.15rem; margin:8px 0 4px;">
+        당신을 만나기 이전 행복을 다 더해도,<br/>
+        2021년 3월 이후 내 행복 크기에 비할 바가 못됩니다.<br/>
+        이제 셋에서 넷이 되는 우리 가족.<br/>
+        더 큰 행복을 느낄 수 있도록 내가 책임질게요!
+      </h2>
+    </div>
+  </section>
+
+  <nav class="nav" id="navBar" aria-label="페이지 이동">
+    <div class="dots" id="dots" role="tablist" aria-label="페이지 인디케이터"></div>
+    <div style="display:flex; gap:8px">
+      <button class="btn-small btn-ghost" id="toStart">처음</button>
+      <button class="btn-small btn" id="toEnd">엔딩</button>
+    </div>
+  </nav>
+
+  <div class="overlay" id="overlay" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <h3 id="menuTitle">원하는 페이지로 바로 이동</h3>
+      <div class="grid" id="thumbGrid"></div>
+    </div>
+  </div>
+</div>
+
+<audio id="bgm" loop preload="auto" src="bgm.mp3"></audio>
+
+<script>
+const PAGES = [
+  { photo: "photo1.jpg", caption: "2021년 봄은 유난히 포근했습니다." },
+  { photo: "photo2.jpg", caption: "100일이 지나도 우리의 사랑은 식지 않고 더욱 뜨거워져갔지요!" },
+  { photo: "photo3.jpg", caption: "이 사람이 내 반쪽이 될 거라는 걸 인식하는 데 까지는 그리 오래 걸리지 않았습니다." },
+  { photo: "photo4.jpg", caption: "멋없는 프로포즈... 눈물로 받아줘서 너무 감사해요 (데리고 살아줘서...)" },
+  { photo: "photo5.jpg", caption: "내가 살면서 가장 잘 한 일 중 하나가 당신과 결혼한 것..." },
+  { photo: "photo6.jpg", caption: "그리고 우리 복덩이 가진 것" }
+];
+const ENDING = { photo: "lastphoto.jpg" };
+const PASS = "220116";
+
+let idx = 0;
+const opening = document.getElementById("opening");
+const viewer  = document.getElementById("viewer");
+const ending  = document.getElementById("ending");
+const topbar  = document.getElementById("topbar");
+const photo   = document.getElementById("photo");
+const caption = document.getElementById("caption");
+const finalPhoto = document.getElementById("finalPhoto");
+const pwInput = document.getElementById("pw");
+const pwBtn   = document.getElementById("pwBtn");
+const navBar  = document.getElementById("navBar");
+const dotsWrap= document.getElementById("dots");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const toStart = document.getElementById("toStart");
+const toEnd   = document.getElementById("toEnd");
+const bgm     = document.getElementById("bgm");
+const overlay = document.getElementById("overlay");
+const openMenu= document.getElementById("openMenu");
+const thumbGrid = document.getElementById("thumbGrid");
+
+function init(){
+  dotsWrap.innerHTML = "";
+  thumbGrid.innerHTML = "";
+  PAGES.forEach((p,i)=>{
+    const dot = document.createElement("button");
+    dot.className="dot"; dot.setAttribute("role","tab");
+    dot.setAttribute("aria-label",`${i+1}번째 페이지로 이동`);
+    dot.addEventListener("click",()=>go(i,true));
+    dotsWrap.appendChild(dot);
+
+    const t = document.createElement("div");
+    t.className="thumb"; t.style.backgroundImage = `url('${p.photo}')`;
+    t.innerHTML = `<span>${i+1} / ${PAGES.length}</span>`;
+    t.addEventListener("click",()=>{closeMenu(); go(i,true);});
+    thumbGrid.appendChild(t);
+  });
+
+  finalPhoto.style.backgroundImage = `url('${ENDING.photo}')`;
+
+  prevBtn.addEventListener("click",()=>go(Math.max(0, idx-1), true));
+  nextBtn.addEventListener("click",()=>{
+    if (idx < PAGES.length-1) go(idx+1, true);
+    else showEnding(true);
+  });
+  toStart.addEventListener("click",()=>go(0,true));
+  toEnd.addEventListener("click",()=>showEnding(true));
+
+  document.addEventListener("keydown",(e)=>{
+    if (viewer.classList.contains("active")) {
+      if (e.key === "ArrowRight") nextBtn.click();
+      if (e.key === "ArrowLeft")  prevBtn.click();
+    }
+  });
+
+  openMenu?.addEventListener("click",toggleMenu);
+  overlay.addEventListener("click",(e)=>{ if (e.target===overlay) closeMenu(); });
+
+  if (location.hash === "#album") enterAlbum(false);
+  else if (location.hash === "#ending") enterEnding(false);
+}
+document.addEventListener("DOMContentLoaded", init);
+
+function swap(fromEl, toEl){
+  fromEl.classList.remove("active");
+  fromEl.classList.add("exit-left");
+  toEl.classList.add("active","enter-right");
+  setTimeout(()=>{
+    fromEl.classList.remove("exit-left");
+    toEl.classList.remove("enter-right");
+  }, 450);
+}
+
+function enterAlbum(pushHistory=true){
+  topbar.style.display = "block";
+  navBar.classList.add("show");
+  go(0,false);
+  if (!viewer.classList.contains("active")) swap(opening, viewer);
+  if (pushHistory) history.pushState({page:"album"},"","#album");
+}
+
+function enterEnding(pushHistory=true){
+  topbar.style.display = "block";
+  navBar.classList.add("show");
+  if (!ending.classList.contains("active")) swap(opening.classList.contains("active")?opening:viewer, ending);
+  if (pushHistory) history.pushState({page:"ending"},"","#ending");
+}
+
+function backToOpening(){
+  topbar.style.display = "none";
+  navBar.classList.remove("show");
+  swap(viewer.classList.contains("active")?viewer:ending, opening);
+  history.pushState({page:"opening"},"","#");
+}
+
+pwBtn.addEventListener("click", async ()=>{
+  const v = pwInput.value.trim();
+  if (v === PASS) {
+    try { await bgm.play(); } catch(_) {}
+    enterAlbum(true);
+  } else {
+    alert("기념일을 다시 확인해주세요 💌");
+    pwInput.focus();
+  }
+});
+pwInput.addEventListener("keydown", (e)=>{ if (e.key==="Enter") pwBtn.click(); });
+
+function go(i, push=false){
+  idx = i;
+  const p = PAGES[idx];
+  photo.style.backgroundImage = `url('${p.photo}')`;
+  caption.textContent = p.caption || "";
+  Array.from(dotsWrap.children).forEach((d,k)=>d.classList.toggle("active",k===idx));
+  if (!viewer.classList.contains("active")) {
+    swap(opening.classList.contains("active")?opening:ending, viewer);
+  }
+  if (push) history.pushState({page:"album", idx}, "", "#album");
+}
+
+function showEnding(push=false){
+  if (!ending.classList.contains("active")) swap(viewer, ending);
+  Array.from(dotsWrap.children).forEach(d=>d.classList.remove("active"));
+  if (push) history.pushState({page:"ending"}, "", "#ending");
+}
+
+function toggleMenu(){
+  overlay.classList.toggle("open");
+  overlay.setAttribute("aria-hidden", overlay.classList.contains("open")?"false":"true");
+}
+function closeMenu(){
+  overlay.classList.remove("open");
+  overlay.setAttribute("aria-hidden","true");
+}
+
+window.addEventListener("popstate",(e)=>{
+  const h = location.hash;
+  if (h === "#album") {
+    enterAlbum(false);
+  } else if (h === "#ending") {
+    enterEnding(false);
+  } else {
+    backToOpening();
+  }
+});
+
+let pressTimer;
+document.addEventListener("touchstart",(e)=>{
+  pressTimer = setTimeout(()=>spawnHearts(e.touches[0].clientX, e.touches[0].clientY), 700);
+},{passive:true});
+["touchend","touchmove","touchcancel"].forEach(evt=>{
+  document.addEventListener(evt, ()=>clearTimeout(pressTimer), {passive:true});
+});
+function spawnHearts(x,y){
+  for(let i=0;i<8;i++){
+    const el=document.createElement("div");
+    el.textContent="❤";
+    el.style.position="fixed";
+    el.style.left=x+"px"; el.style.top=y+"px";
+    el.style.transform=`translate(-50%,-50%) scale(${0.8+Math.random()*0.6})`;
+    el.style.pointerEvents="none";
+    el.style.transition="all 1000ms cubic-bezier(.2,.7,.2,1)";
+    el.style.zIndex=9999;
+    document.body.appendChild(el);
+    setTimeout(()=>{ el.style.top=(y-80-Math.random()*60)+"px"; el.style.opacity="0"; },10);
+    setTimeout(()=>el.remove(),1000);
+  }
+}
+</script>
+</body>
+</html>
